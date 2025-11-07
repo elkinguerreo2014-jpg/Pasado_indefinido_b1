@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Panel del profesor – Tiempo real</title>
+  <style>
+    body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;background:#f5f7fb;color:#0f172a}
+    .wrap{max-width:1000px;margin:0 auto;padding:20px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .btn{padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-weight:600;cursor:pointer}
+    .btn.pri{background:#0ea5a4;color:#fff;border-color:transparent}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px}
+    table{width:100%;border-collapse:collapse}
+    th,td{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left;font-size:14px}
+    .small{font-size:12px;color:#64748b}
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1 style="margin:0">Panel del profesor</h1>
+  <div class="small">Ver respuestas de estudiantes en tiempo real.</div>
+
+  <div class="card row" style="margin-top:8px">
+    <div class="small">Pega el <b>código de clase</b> y tu misma <b>config Firebase</b> que en la página del estudiante.</div>
+    <input id="code" placeholder="Código de clase" style="padding:8px;border:1px solid #cbd5e1;border-radius:10px">
+    <button class="btn pri" id="startBtn">Conectar</button>
+    <span id="state" class="small"></span>
+  </div>
+
+  <div class="card" style="margin-top:10px">
+    <h3 style="margin-top:0">Estudiantes</h3>
+    <table id="tbl">
+      <thead><tr><th>Nombre</th><th>Paso</th><th>Lectura V/F</th><th>Gramática</th><th>Escucha</th><th>Último envío</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:10px">
+    <h3 style="margin-top:0">Detalle seleccionado</h3>
+    <div id="detail" class="mono small">Selecciona una fila…</div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDnxvez76YiDtwDWZD2Pk4fFWbd-H1KEqw",
+  authDomain: "espanol-activo.firebaseapp.com",
+  databaseURL: "https://espanol-activo-default-rtdb.firebaseio.com",
+  projectId: "espanol-activo",
+  storageBucket: "espanol-activo.firebasestorage.app",
+  messagingSenderId: "909810637951",
+  appId: "1:909810637951:web:03eb17a638c79b303eb34a",
+  measurementId: "G-5XVD0HCH4W"
+};
+
+let app, db; try{ app=firebase.initializeApp(firebaseConfig); db=firebase.database(); }catch(e){}
+
+const $=s=>document.querySelector(s);
+function listen(code){
+  if(!db){ $("#state").textContent="Config Firebase inválida o faltante."; return; }
+  $("#state").textContent="Conectado ✅";
+  const ref = db.ref(`/sessions/${code}/students`);
+  ref.on('value', (snap)=>{
+    const data = snap.val() || {};
+    renderTable(data);
+  }, (err)=>{
+    $("#state").textContent="Error de lectura: " + (err?.message||err);
+  });
+}
+
+function renderTable(data){
+  const tb = $("#tbl tbody"); tb.innerHTML="";
+  const rows = Object.entries(data).map(([name, s])=>({name, s})).sort((a,b)=> (a.name||"").localeCompare(b.name||""));
+  rows.forEach(({name,s})=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${name}</td>
+      <td>${(s.step??0)+1||"-"}</td>
+      <td>${s.read_vf? (s.read_vf.score + " / 4") : "-"}</td>
+      <td>${s.gram? (s.gram.score + " / 3") : "-"}</td>
+      <td>${s.listen? (s.listen.score + " / 4") : "-"}</td>
+      <td>${s.updatedAt? new Date(s.updatedAt).toLocaleTimeString():"-"}</td>`;
+    tr.onclick = ()=> showDetail(name, s);
+    tb.appendChild(tr);
+  });
+}
+
+function showDetail(name,s){
+  $("#detail").textContent = JSON.stringify(s, null, 2);
+}
+
+document.getElementById("startBtn").onclick = ()=>{
+  const code = document.getElementById("code").value.trim();
+  if(!code){ $("#state").textContent="Escribe un código."; return; }
+  listen(code);
+};
+</script>
+</body>
+</html>
